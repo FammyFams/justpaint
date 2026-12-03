@@ -1,15 +1,15 @@
 // The monthly painting challenges. Each one has its own page
-// (/november-challenge), home feed tab (/?challenge=november) and calendar
+// (/december-challenge), home feed tab (/?challenge=december) and calendar
 // picture, all built from what's here. Adding a month: a new entry at the
-// top of CHALLENGES, a copy of app/november-challenge, and its slug in the
+// top of CHALLENGES, a copy of app/december-challenge, and its slug in the
 // challenge rewrite in next.config.ts. When a month is over: a 30-day
-// revalidate on its page, and a copy of app/feed/october for its tab, left
+// revalidate on its page, and a copy of app/feed/november for its tab, left
 // out of generateStaticParams in app/feed/[challenge].
 
 export interface Challenge {
   /** Stored in paintings.challenge. */
   id: string;
-  /** In addresses: /november-challenge, /?challenge=november. */
+  /** In addresses: /december-challenge, /?challenge=december. */
   slug: string;
   /** "November Painting Challenge 2026", wherever the site names it. */
   name: string;
@@ -53,12 +53,69 @@ function monthChallenge(
   };
 }
 
+export const DECEMBER = monthChallenge({
+  month: "December",
+  monthNumber: 12,
+  year: 2026,
+  // Fill these in as they're decided ("Taco" in quotes in place of null).
+  // A null day shows "Coming soon" and a blank calendar square.
+  prompts: [
+    /* 1 */ "Soda",
+    /* 2 */ "Pool",
+    /* 3 */ "Sweater",
+    /* 4 */ "Mittens",
+    /* 5 */ "Moose",
+    /* 6 */ "Snowflakes",
+    /* 7 */ "Hot cocoa",
+    /* 8 */ "Evergreen trees",
+    /* 9 */ "Ski lift",
+    /* 10 */ "Seafood",
+    /* 11 */ "Elf",
+    /* 12 */ "Reindeer",
+    /* 13 */ "Otter",
+    /* 14 */ "Penguin",
+    /* 15 */ "Snowman",
+    /* 16 */ "Candy cane",
+    /* 17 */ "Sled",
+    /* 18 */ "Fireplace",
+    /* 19 */ "Gingerbread house",
+    /* 20 */ "Northern lights",
+    /* 21 */ "Gingerbread man",
+    /* 22 */ "Presents",
+    /* 23 */ "Cookies",
+    /* 24 */ "Christmas tree", // Christmas Eve
+    /* 25 */ "Christmas",
+    /* 26 */ "Sleepy cat",
+    /* 27 */ "Pie",
+    /* 28 */ "Icicles",
+    /* 29 */ "Polar bear",
+    /* 30 */ "Clock",
+    /* 31 */ "Fireworks", // New Year's Eve
+  ],
+  description:
+    "The December Painting Challenge 2026, free for beginners: 31 daily painting prompts, from mittens and a moose to Christmas and fireworks on New Year’s Eve. Paint one a day and share it on justpaint.",
+  keywords: [
+    "December painting challenge",
+    "daily painting prompts",
+    "December art prompts",
+    "painting challenge for beginners",
+    "watercolor challenge",
+    "Christmas painting ideas",
+    "winter painting ideas",
+  ],
+  about:
+    "The December Painting Challenge 2026 is a free, month long painting challenge for beginners. There is one simple prompt for each day of December, from a soda on day 1 to fireworks on New Year’s Eve. Paint the day’s prompt, or any prompt you like, and share it with everyone else painting along.",
+  // Six short prompts for the share card.
+  cardPrompts: ["Moose", "Penguin", "Snowman", "Reindeer", "Cookies", "Fireworks"],
+  startDate: "2026-12-01T00:00:00-08:00",
+  endDate: "2026-12-31T23:59:00-08:00",
+  announced: "2026-12-03",
+});
+
 export const NOVEMBER = monthChallenge({
   month: "November",
   monthNumber: 11,
   year: 2026,
-  // Fill these in as they're decided ("Taco" in quotes in place of null).
-  // A null day shows "Coming soon" and a blank calendar square.
   prompts: [
     /* 1 */ "Mountain peak",
     /* 2 */ "Jellyfish",
@@ -168,7 +225,7 @@ export const OCTOBER = monthChallenge({
 });
 
 /** Newest first. The first is the one the upload form and home page offer. */
-export const CHALLENGES = [NOVEMBER, OCTOBER];
+export const CHALLENGES = [DECEMBER, NOVEMBER, OCTOBER];
 export const CURRENT_CHALLENGE = CHALLENGES[0];
 
 export function challengeById(id: string | null | undefined): Challenge | undefined {

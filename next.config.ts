@@ -56,7 +56,7 @@ const nextConfig: NextConfig = {
         {
           source: "/",
           // Every challenge's slug (lib/challenges.ts).
-          has: [{ type: "query", key: "challenge", value: "(?<challenge>october|november)" }],
+          has: [{ type: "query", key: "challenge", value: "(?<challenge>october|november|december)" }],
           destination: "/feed/:challenge",
         },
       ],

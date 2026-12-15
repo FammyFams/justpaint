@@ -128,7 +128,11 @@ export async function removeAvatar(userId: string): Promise<WriteFailure | { ok:
  */
 export async function removeAvatarFiles(userId: string): Promise<void> {
   const admin = createAdminClient();
-  const { data } = await admin.storage.from(BUCKET).list(folder(userId));
+  const { data, error } = await admin.storage.from(BUCKET).list(folder(userId));
+  if (error) throw error;
   const paths = (data ?? []).map((file) => `${folder(userId)}/${file.name}`);
-  if (paths.length) await admin.storage.from(BUCKET).remove(paths);
+  if (paths.length) {
+    const result = await admin.storage.from(BUCKET).remove(paths);
+    if (result.error) throw result.error;
+  }
 }

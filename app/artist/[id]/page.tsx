@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { findArtist, getPaintingsByArtist } from "@/lib/paintings";
 import { artistHref } from "@/lib/artist-url";
 import { ProfileHeader } from "@/components/profile-header";
+import { ProfileComments } from "@/components/profile-comments";
 import { PaintingGrid } from "@/components/painting-grid";
 import { artistJsonLd, jsonLdHtml } from "@/lib/seo";
 import { CanonicalAddress } from "@/components/address-query";
@@ -54,6 +55,7 @@ export default async function ArtistPage({
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(artistJsonLd(artist, paintings))} />
       <CanonicalAddress href={href} />
       <ProfileHeader artist={artist} paintingCount={paintings.length} />
+      <ProfileComments key={artist.id} authorId={artist.id} name={artist.displayName} />
       <PaintingGrid paintings={paintings} />
     </main>
   );

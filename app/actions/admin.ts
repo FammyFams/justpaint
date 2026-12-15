@@ -10,8 +10,11 @@ import { ADMIN_COOKIE, adminToken, isAdmin, safeEqual } from "@/lib/admin";
 import { ADMIN_FLAG_COOKIE } from "@/lib/session-cookie";
 import { revalidateAllFeeds } from "@/lib/revalidate";
 import { challengeById, challengeColumns } from "@/lib/challenges";
-import { getLatestComments, type AdminComment } from "@/lib/admin-comments";
+import { getLatestComments, type AdminComment, type CommentCursor } from "@/lib/admin-comments";
+import { z } from "zod";
 import { SERVER_BUSY } from "@/lib/busy";
+import { isUuid } from "@/lib/artist-url";
+import { deleteAccount } from "@/lib/writes/account";
 
 export async function adminLoginAction(
   _prev: { error: string } | null,
@@ -62,6 +65,70 @@ export async function adminLogoutAction() {
   redirect("/admin");
 }
 
+export async function adminReviewAccountAction(target: { id: string } | { name: string }) {
+  if (!(await isAdmin())) return { error: "Not authorized." };
+  const admin = createAdminClient();
+  const query = admin.from("profiles").select("id, display_name");
+  if (target && "id" in target && typeof target.id === "string" && isUuid(target.id)) {
+    query.eq("id", target.id);
+  } else if (target && "name" in target && typeof target.name === "string" &&
+    /^[a-z0-9._ -]{1,100}$/i.test(target.name.trim())) {
+    query.ilike("display_name", target.name.trim().replaceAll("_", "\\_"));
+  } else {
+    return { error: "Enter a display name." };
+  }
+  const { data, error } = await query.maybeSingle();
+  if (error) return { error: SERVER_BUSY };
+  if (!data) return { error: "No account found with that name or ID." };
+  const [posts, comments] = await Promise.all([
+    admin.from("paintings").select("id", { count: "exact", head: true }).eq("owner_id", data.id),
+    admin.from("comments").select("id", { count: "exact", head: true }).eq("user_id", data.id),
+  ]);
+  if (posts.count === null || comments.count === null) return { error: SERVER_BUSY };
+  return { account: { id: data.id, name: data.display_name, posts: posts.count, comments: comments.count } };
+}
+
+export async function adminDeleteAccountAction(id: string, confirmedName: string) {
+  if (!(await isAdmin())) return { error: "Not authorized." };
+  if (typeof id !== "string" || !isUuid(id) || typeof confirmedName !== "string" || !confirmedName) {
+    return { error: "Invalid account." };
+  }
+  const { data, error } = await createAdminClient()
+    .from("profiles").select("display_name").eq("id", id).maybeSingle();
+  if (error) return { error: SERVER_BUSY };
+  if (!data || data.display_name !== confirmedName) {
+    return { error: "The account name no longer matches. Review the account again." };
+  }
+  return deleteAccount(id);
+}
+
+export async function adminDeleteCommentsAction(
+  authorId: string,
+  ids: string[]
+): Promise<{ error: string } | { success: true }> {
+  if (!(await isAdmin())) return { error: "Not authorized." };
+  if (
+    typeof authorId !== "string" || !isUuid(authorId) ||
+    !Array.isArray(ids) || !ids.length || ids.length > 50 ||
+    ids.some((id) => typeof id !== "string" || !isUuid(id))
+  ) return { error: "Invalid comment selection." };
+
+  const { data, error } = await createAdminClient()
+    .from("comments")
+    .delete()
+    .eq("user_id", authorId)
+    .in("id", ids)
+    .select("painting_id");
+  if (error) {
+    console.error("adminDeleteCommentsAction failed", error);
+    return { error: SERVER_BUSY };
+  }
+  for (const id of new Set(data.map((row) => row.painting_id))) {
+    revalidatePath(`/painting/${id}`);
+  }
+  return { success: true };
+}
+
 export async function adminDeletePaintingAction(
   paintingId: string
 ): Promise<{ error: string } | { success: true }> {
@@ -110,12 +177,21 @@ export async function adminSetChallengeAction(
   return { success: true };
 }
 
-export async function adminLatestCommentsAction(): Promise<
-  { error: string } | { comments: AdminComment[] }
+const cursorSchema = z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.uuid() });
+
+export async function adminLatestCommentsAction(authorId?: string, before?: CommentCursor): Promise<
+  { error: string } | { comments: AdminComment[]; hasMore: boolean }
 > {
   if (!(await isAdmin())) return { error: "Not authorized." };
   try {
-    return { comments: await getLatestComments() };
+    if (authorId !== undefined && (typeof authorId !== "string" || !isUuid(authorId))) {
+      return { error: "Invalid commenter." };
+    }
+    if (before !== undefined && (!authorId || !cursorSchema.safeParse(before).success)) {
+      return { error: "Invalid comment position." };
+    }
+    const rows = await getLatestComments(authorId ? 51 : 50, authorId, before);
+    return { comments: rows.slice(0, 50), hasMore: rows.length > 50 };
   } catch (error) {
     console.error("adminLatestCommentsAction failed", error);
     return { error: SERVER_BUSY };

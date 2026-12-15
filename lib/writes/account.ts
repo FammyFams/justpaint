@@ -202,18 +202,20 @@ export async function deleteAccount(userId: string): Promise<WriteFailure | { ok
   // the auth user is gone, but the uploaded image files in Storage don't.
   // Remove them by the paths recorded on the user's posts (a folder listing
   // would stop at 100 files).
-  const { data: paintings } = await admin
-    .from("paintings")
-    .select("image_path")
-    .eq("owner_id", userId);
-  const paths = (paintings ?? [])
-    .map((p) => p.image_path)
-    .filter((path) => path.startsWith(`${userId}/`))
-    .flatMap(allImagePaths);
-  for (let i = 0; i < paths.length; i += 100) {
-    await admin.storage.from("paintings").remove(paths.slice(i, i + 100));
+  const paths: string[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await admin
+      .from("paintings")
+      .select("image_path")
+      .eq("owner_id", userId)
+      .order("id")
+      .range(offset, offset + 499);
+    if (error) return fail("busy", SERVER_BUSY);
+    for (const { image_path } of data) {
+      if (image_path.startsWith(`${userId}/`)) paths.push(...allImagePaths(image_path));
+    }
+    if (data.length < 500) break;
   }
-  await removeAvatarFiles(userId);
 
   const { error } = await admin.auth.admin.deleteUser(userId);
   if (error) {
@@ -223,5 +225,19 @@ export async function deleteAccount(userId: string): Promise<WriteFailure | { ok
 
   // Their posts and comments were on cached pages all over the site.
   revalidatePath("/", "layout");
+  // A rejected account deletion must leave the user's files intact.
+  for (let i = 0; i < paths.length; i += 100) {
+    try {
+      const { error } = await admin.storage.from("paintings").remove(paths.slice(i, i + 100));
+      if (error) console.error("Painting cleanup failed", userId, error);
+    } catch (error) {
+      console.error("Painting cleanup failed", userId, error);
+    }
+  }
+  try {
+    await removeAvatarFiles(userId);
+  } catch (error) {
+    console.error("Avatar cleanup failed", userId, error);
+  }
   return { ok: true };
 }

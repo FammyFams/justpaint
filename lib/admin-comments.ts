@@ -11,13 +11,23 @@ export interface AdminComment {
   paintingTitle: string;
 }
 
-/** The newest comments across the site, for the admin comment feed. */
-export async function getLatestComments(limit = 50): Promise<AdminComment[]> {
-  const { data, error } = await createAdminClient()
+export type CommentCursor = Pick<AdminComment, "createdAt" | "id">;
+
+/** The ID breaks ties when comments have the same timestamp. */
+export async function getLatestComments(
+  limit = 50, authorId?: string, before?: CommentCursor
+): Promise<AdminComment[]> {
+  const query = createAdminClient()
     .from("comments")
     .select("id, body, created_at, user_id, painting_id, profiles ( display_name ), paintings ( title )")
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(limit);
+  if (authorId) query.eq("user_id", authorId);
+  if (before) {
+    query.or(`created_at.lt.${before.createdAt},and(created_at.eq.${before.createdAt},id.lt.${before.id})`);
+  }
+  const { data, error } = await query;
   if (error) throw new Error(`getLatestComments failed: ${error.message}`);
   return (data ?? []).map((row) => ({
     id: row.id,

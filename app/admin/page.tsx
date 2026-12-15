@@ -4,12 +4,13 @@ import { PaintingImage } from "@/components/painting-image";
 import { isAdmin } from "@/lib/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatDateTime } from "@/lib/format";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { AdminLoginForm } from "@/components/admin-login-form";
 import { AdminDeleteButton } from "@/components/admin-delete-button";
 import { AdminChallengeCheckbox } from "@/components/admin-challenge-checkbox";
 import { ReportActions } from "@/components/report-actions";
 import { AdminCommentFeed } from "@/components/admin-comment-feed";
+import { AdminAccount } from "@/components/admin-account";
 import { getLatestComments } from "@/lib/admin-comments";
 import { REPORT_REASONS } from "@/lib/validations/report";
 import { adminLogoutAction } from "@/app/actions/admin";
@@ -18,6 +19,23 @@ export const metadata: Metadata = {
   title: "Admin | justpaint",
   robots: { index: false, follow: false },
 };
+
+function EmailReporter({ id, email }: { id: number; email: string }) {
+  const recipient = encodeURIComponent(email).replace("%40", "@");
+  const subject = encodeURIComponent(`Your justpaint report #${id}`);
+  const body = encodeURIComponent(
+    "Hi,\r\n\r\nThanks for taking the time to report this. I appreciate you helping keep justpaint safe.\r\n\r\n"
+  );
+  return (
+    <a
+      className={buttonVariants({ variant: "outline", size: "sm" })}
+      href={`mailto:${recipient}?subject=${subject}&body=${body}`}
+      aria-label={`Email reporter for report #${id}`}
+    >
+      Email reporter
+    </a>
+  );
+}
 
 export default async function AdminPage() {
   if (!(await isAdmin())) {
@@ -116,7 +134,8 @@ export default async function AdminPage() {
                     and keeping that copy for a year.
                   </p>
                 )}
-                <div className="mt-3">
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <EmailReporter id={r.id} email={r.contact_email} />
                   <ReportActions reportId={r.id} />
                 </div>
               </li>
@@ -128,9 +147,12 @@ export default async function AdminPage() {
             <summary className="cursor-pointer text-muted-foreground">Recently closed</summary>
             <ul className="mt-2 flex flex-col gap-1 text-muted-foreground">
               {closedReports.map((r) => (
-                <li key={r.id}>
-                  #{r.id} {r.painting_title} · {r.status === "removed" ? `removed (${r.removed_count})` : "no action"} ·{" "}
-                  {r.resolved_at ? formatDateTime(r.resolved_at) : ""}
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    #{r.id} {r.painting_title} · {r.status === "removed" ? `removed (${r.removed_count})` : "no action"} ·{" "}
+                    {r.resolved_at ? formatDateTime(r.resolved_at) : ""}
+                  </span>
+                  <EmailReporter id={r.id} email={r.contact_email} />
                 </li>
               ))}
             </ul>
@@ -147,6 +169,11 @@ export default async function AdminPage() {
             Couldn&rsquo;t load comments.
           </p>
         )}
+      </section>
+
+      <section className="mt-12 space-y-3">
+        <h2 className="font-heading text-2xl italic">Delete an account</h2>
+        <AdminAccount />
       </section>
 
       <h2 className="mt-12 font-heading text-2xl italic">

@@ -97,27 +97,21 @@ export async function getFeed({
 }): Promise<FeedPage> {
   const supabase = createPublicClient();
 
-  let paintingIds: string[] | null = null;
-  if (tagSlug) {
-    // Two-step lookup instead of an embedded !inner filter: filtering the
-    // paintings_tags/tags embed directly would also truncate the returned
-    // tags array to just the matching tag, which breaks showing a painting's
-    // full tag list on a filtered feed.
-    const { data: tagRows } = await supabase
-      .from("paintings_tags")
-      .select("painting_id, tags!inner(slug)")
-      .eq("tags.slug", tagSlug);
-    paintingIds = (tagRows ?? []).map((r) => r.painting_id);
-    if (paintingIds.length === 0) return { paintings: [], hasMore: false, total: 0 };
-  }
+  // A tag filters on a second copy of the tags embed (tag_filter), so the
+  // paintings_tags list each card shows stays complete. This used to fetch
+  // every matching id and send them back in the URL: with 1,400 watercolor
+  // posts that URL was too long and /?tag=watercolor failed with a 500.
+  const select = tagSlug
+    ? `${PAINTING_SELECT}, tag_filter:paintings_tags!inner ( tags!inner ( slug ) )`
+    : PAINTING_SELECT;
 
   // One extra row tells us whether there are more posts past this page.
   let query = supabase
     .from("paintings")
-    .select(PAINTING_SELECT, withCount ? { count: "exact" } : undefined);
+    .select(select, withCount ? { count: "exact" } : undefined);
 
-  if (paintingIds) {
-    query = query.in("id", paintingIds);
+  if (tagSlug) {
+    query = query.eq("tag_filter.tags.slug", tagSlug);
   }
   if (challenge) {
     // Grouped by prompt day, newest day first; posts with no day go last.

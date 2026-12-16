@@ -14,7 +14,8 @@ export default async function FilteredFeed({
   const { tag, challenge, shown } = await searchParams;
   return (
     <FeedPage
-      tag={typeof tag === "string" ? tag : undefined}
+      // Same cap as the load-more action (app/actions/feed.ts): real slugs are short.
+      tag={typeof tag === "string" ? tag.slice(0, 100) : undefined}
       challenge={typeof challenge === "string" ? challenge : undefined}
       shown={feedShown(shown)}
     />

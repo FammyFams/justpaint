@@ -278,15 +278,29 @@ export async function getArtistBySlug(
   const supabase = client ?? createPublicClient();
   // In ilike, "_" matches any one character; escape real underscores first.
   const pattern = slug.replace(/_/g, "\\_").replace(/-/g, "_");
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, display_name, bio, avatar_url, created_at")
-    .ilike("display_name", pattern)
-    .order("created_at", { ascending: true })
-    .limit(10);
+  const find = async (like: string) => {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, display_name, bio, avatar_url, created_at")
+      .ilike("display_name", like)
+      .order("created_at", { ascending: true })
+      .limit(10);
+    if (error) throwBusy("getArtistBySlug", error);
+    return data ?? [];
+  };
 
-  if (error) throwBusy("getArtistBySlug", error);
-  const matches = (data ?? []).filter((row) => artistSlug(row.display_name ?? "").toLowerCase() === wanted);
+  let matches = (await find(pattern)).filter(
+    (row) => artistSlug(row.display_name ?? "").toLowerCase() === wanted
+  );
+  // Chat apps and social sites treat a period at the end of a link as
+  // punctuation, so "W." arrives as /artist/W (Search Console's one 404,
+  // 2026-12). Only on a miss, try the name with trailing dots; the page then
+  // points to the real address.
+  if (matches.length === 0) {
+    matches = (await find(`${pattern}.%`)).filter(
+      (row) => artistSlug(row.display_name ?? "").toLowerCase().replace(/\.+$/, "") === wanted
+    );
+  }
   // "Ash W" and "ash-w" would share an address; the name that's spelled
   // exactly like the address wins, then the older account.
   const row =
